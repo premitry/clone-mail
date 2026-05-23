@@ -11,24 +11,31 @@
 //   DELETE /api/admin/inboxes/:address - force delete an inbox
 //   POST   /api/admin/cleanup          - run expired-row cleanup now
 
-import type { Env } from "./types";
+import type { Env, ApiKeyRow, ApiKeyPublic } from "./types";
 import {
   addDomain,
   cleanupExpired,
   countInboxesForDomain,
+  createApiKeyRecord,
+  deleteApiKey,
   deleteDomain,
   deleteInbox,
+  getApiKeyById,
   getDomain,
   getStatsRich,
+  listApiKeys,
   listDomains,
   listInboxesAdmin,
+  updateApiKey,
   updateDomain,
 } from "./db";
 import {
   errorResponse,
   extractBearerToken,
+  generateApiKey,
   isValidDomain,
   jsonResponse,
+  randomString,
   timingSafeEqualString,
 } from "./utils";
 
@@ -114,6 +121,25 @@ export async function handleAdmin(
     if (path === "/api/admin/cleanup" && method === "POST") {
       const res = await cleanupExpired(env);
       return jsonResponse({ ok: true, ...res });
+    }
+
+    // ---- API keys --------------------------------------------------------
+    if (path === "/api/admin/api-keys" && method === "GET") {
+      const rows = await listApiKeys(env);
+      return jsonResponse({ ok: true, api_keys: rows.map(publicKey) });
+    }
+    if (path === "/api/admin/api-keys" && method === "POST") {
+      return await postApiKey(request, env);
+    }
+    m = path.match(/^\/api\/admin\/api-keys\/([a-zA-Z0-9-]+)$/);
+    if (m && method === "PATCH") {
+      return await patchApiKey(request, env, m[1]);
+    }
+    if (m && method === "DELETE") {
+      const existing = await getApiKeyById(env, m[1]);
+      if (!existing) return errorResponse(404, "not_found", "Key not found");
+      await deleteApiKey(env, m[1]);
+      return jsonResponse({ ok: true });
     }
 
     return errorResponse(404, "not_found", "Unknown admin endpoint");
@@ -216,4 +242,119 @@ async function deleteDomainRoute(
   }
   const result = await deleteDomain(env, domain, { cascade });
   return jsonResponse({ ok: true, ...result });
+}
+
+
+
+// ---------------------------------------------------------------------------
+// API key admin handlers
+// ---------------------------------------------------------------------------
+
+function publicKey(k: ApiKeyRow): ApiKeyPublic {
+  return {
+    id: k.id,
+    name: k.name,
+    prefix: k.prefix,
+    created_at: k.created_at,
+    last_used_at: k.last_used_at,
+    rate_limit: k.rate_limit,
+    enabled: k.enabled,
+    webhook_url: k.webhook_url,
+    has_webhook_secret: !!k.webhook_secret,
+    note: k.note,
+  };
+}
+
+async function postApiKey(request: Request, env: Env): Promise<Response> {
+  type Body = {
+    name?: string;
+    rate_limit?: number;
+    webhook_url?: string;
+    set_webhook_secret?: boolean;
+    note?: string;
+  };
+  let body: Body = {};
+  try {
+    body = (await request.json()) as Body;
+  } catch {
+    /* ignore */
+  }
+  const name = (body.name || "").trim();
+  if (!name) return errorResponse(400, "bad_name", "Name is required");
+  const rate = Math.max(1, Math.min(6000, body.rate_limit ?? 60));
+  const webhookUrl = (body.webhook_url || "").trim() || null;
+  if (webhookUrl && !/^https:\/\//i.test(webhookUrl)) {
+    return errorResponse(400, "bad_webhook", "Webhook URL must use HTTPS");
+  }
+  const webhookSecret = body.set_webhook_secret
+    ? randomString(40, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+    : null;
+
+  const plaintextKey = generateApiKey();
+  const row = await createApiKeyRecord(env, {
+    name,
+    plaintextKey,
+    rateLimit: rate,
+    webhookUrl,
+    webhookSecret,
+    note: body.note?.trim() || null,
+    enabled: true,
+  });
+  return jsonResponse({
+    ok: true,
+    // Only time we ever return the plaintext key.
+    api_key: { ...publicKey(row), plaintext: plaintextKey, webhook_secret: webhookSecret },
+  });
+}
+
+async function patchApiKey(request: Request, env: Env, id: string): Promise<Response> {
+  const existing = await getApiKeyById(env, id);
+  if (!existing) return errorResponse(404, "not_found", "Key not found");
+
+  type Body = {
+    name?: string;
+    rate_limit?: number;
+    enabled?: boolean;
+    webhook_url?: string | null;
+    rotate_webhook_secret?: boolean;
+    clear_webhook_secret?: boolean;
+    note?: string | null;
+  };
+  let body: Body = {};
+  try {
+    body = (await request.json()) as Body;
+  } catch {
+    /* ignore */
+  }
+  const fields: Parameters<typeof updateApiKey>[2] = {};
+  if (body.name !== undefined) fields.name = body.name.trim();
+  if (body.rate_limit !== undefined) fields.rate_limit = Math.max(1, Math.min(6000, body.rate_limit));
+  if (body.enabled !== undefined) fields.enabled = body.enabled;
+  if (body.webhook_url !== undefined) {
+    const u = body.webhook_url ? body.webhook_url.trim() : null;
+    if (u && !/^https:\/\//i.test(u)) {
+      return errorResponse(400, "bad_webhook", "Webhook URL must use HTTPS");
+    }
+    fields.webhook_url = u;
+  }
+  if (body.note !== undefined) fields.note = body.note;
+
+  let newSecret: string | null | undefined;
+  if (body.clear_webhook_secret) {
+    fields.webhook_secret = null;
+    newSecret = null;
+  } else if (body.rotate_webhook_secret) {
+    newSecret = randomString(40, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
+    fields.webhook_secret = newSecret;
+  }
+
+  await updateApiKey(env, id, fields);
+  const updated = await getApiKeyById(env, id);
+  return jsonResponse({
+    ok: true,
+    api_key: updated ? publicKey(updated) : null,
+    // Only echoed back when rotated, never persisted in cleartext on the wire
+    // for any other request.
+    webhook_secret: newSecret,
+  });
 }

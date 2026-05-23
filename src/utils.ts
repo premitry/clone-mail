@@ -140,3 +140,39 @@ export function extractBearerToken(request: Request): string | null {
   const url = new URL(request.url);
   return url.searchParams.get("token");
 }
+
+// SHA-256 hex digest. Used to store API key fingerprints in D1 instead of
+// plaintext, so a database leak does not expose live credentials.
+export async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const bytes = new Uint8Array(buf);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+// Generate an opaque public API key with a recognisable prefix so users can
+// identify it at a glance.
+export function generateApiKey(): string {
+  // 32 random alphanumeric chars after the prefix.
+  return `enk_live_${randomString(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}`;
+}
+
+// HMAC-SHA256 hex (used to sign webhook payloads).
+export async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  const bytes = new Uint8Array(sig);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}

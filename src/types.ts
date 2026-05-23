@@ -69,3 +69,30 @@ export interface AdminInboxRow extends InboxRow {
   message_count: number;
   unread_count: number;
 }
+
+export interface ApiKeyRow {
+  id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  created_at: number;
+  last_used_at: number | null;
+  rate_limit: number;
+  enabled: number;
+  webhook_url: string | null;
+  webhook_secret: string | null;
+  note: string | null;
+}
+
+export interface ApiKeyPublic {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: number;
+  last_used_at: number | null;
+  rate_limit: number;
+  enabled: number;
+  webhook_url: string | null;
+  has_webhook_secret: boolean;
+  note: string | null;
+}

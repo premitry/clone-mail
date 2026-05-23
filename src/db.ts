@@ -1,5 +1,13 @@
-import type { Env, InboxRow, MessageRow, DomainRow, AdminDomainStat, AdminInboxRow } from "./types";
-import { generateToken, nowSec } from "./utils";
+import type {
+  Env,
+  InboxRow,
+  MessageRow,
+  DomainRow,
+  AdminDomainStat,
+  AdminInboxRow,
+  ApiKeyRow,
+} from "./types";
+import { generateToken, nowSec, sha256Hex, uuid } from "./utils";
 
 export async function createInbox(
   env: Env,
@@ -403,4 +411,202 @@ export async function getStatsRich(env: Env): Promise<{
     recent_messages_24h: active?.rm ?? 0,
     recent_inboxes_24h: active?.ri ?? 0,
   };
+}
+
+
+
+// ---------------------------------------------------------------------------
+// API keys (public developer access)
+// ---------------------------------------------------------------------------
+
+export async function createApiKeyRecord(
+  env: Env,
+  args: {
+    name: string;
+    plaintextKey: string;
+    rateLimit: number;
+    webhookUrl?: string | null;
+    webhookSecret?: string | null;
+    note?: string | null;
+    enabled?: boolean;
+  },
+): Promise<ApiKeyRow> {
+  const id = uuid();
+  const now = nowSec();
+  const prefix = args.plaintextKey.slice(0, 12);
+  const key_hash = await sha256Hex(args.plaintextKey);
+  const row: ApiKeyRow = {
+    id,
+    name: args.name,
+    prefix,
+    key_hash,
+    created_at: now,
+    last_used_at: null,
+    rate_limit: args.rateLimit,
+    enabled: args.enabled === false ? 0 : 1,
+    webhook_url: args.webhookUrl ?? null,
+    webhook_secret: args.webhookSecret ?? null,
+    note: args.note ?? null,
+  };
+  await env.DB.prepare(
+    `INSERT INTO api_keys (id, name, prefix, key_hash, created_at, last_used_at,
+                           rate_limit, enabled, webhook_url, webhook_secret, note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      row.id,
+      row.name,
+      row.prefix,
+      row.key_hash,
+      row.created_at,
+      row.last_used_at,
+      row.rate_limit,
+      row.enabled,
+      row.webhook_url,
+      row.webhook_secret,
+      row.note,
+    )
+    .run();
+  return row;
+}
+
+export async function listApiKeys(env: Env): Promise<ApiKeyRow[]> {
+  const r = await env.DB.prepare(
+    `SELECT * FROM api_keys ORDER BY created_at DESC`,
+  ).all<ApiKeyRow>();
+  return r.results ?? [];
+}
+
+export async function getApiKeyById(env: Env, id: string): Promise<ApiKeyRow | null> {
+  const r = await env.DB.prepare(`SELECT * FROM api_keys WHERE id = ?`)
+    .bind(id)
+    .first<ApiKeyRow>();
+  return r ?? null;
+}
+
+export async function getApiKeyByPlaintext(
+  env: Env,
+  plaintext: string,
+): Promise<ApiKeyRow | null> {
+  const hash = await sha256Hex(plaintext);
+  const r = await env.DB.prepare(
+    `SELECT * FROM api_keys WHERE key_hash = ?`,
+  )
+    .bind(hash)
+    .first<ApiKeyRow>();
+  return r ?? null;
+}
+
+export async function updateApiKey(
+  env: Env,
+  id: string,
+  fields: {
+    name?: string;
+    rate_limit?: number;
+    enabled?: boolean;
+    webhook_url?: string | null;
+    webhook_secret?: string | null;
+    note?: string | null;
+  },
+): Promise<void> {
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (fields.name !== undefined) { sets.push("name = ?"); binds.push(fields.name); }
+  if (fields.rate_limit !== undefined) { sets.push("rate_limit = ?"); binds.push(fields.rate_limit); }
+  if (fields.enabled !== undefined) { sets.push("enabled = ?"); binds.push(fields.enabled ? 1 : 0); }
+  if (fields.webhook_url !== undefined) { sets.push("webhook_url = ?"); binds.push(fields.webhook_url); }
+  if (fields.webhook_secret !== undefined) { sets.push("webhook_secret = ?"); binds.push(fields.webhook_secret); }
+  if (fields.note !== undefined) { sets.push("note = ?"); binds.push(fields.note); }
+  if (!sets.length) return;
+  binds.push(id);
+  await env.DB.prepare(`UPDATE api_keys SET ${sets.join(", ")} WHERE id = ?`)
+    .bind(...binds)
+    .run();
+}
+
+export async function deleteApiKey(env: Env, id: string): Promise<void> {
+  await env.DB.prepare(`DELETE FROM api_keys WHERE id = ?`).bind(id).run();
+  // Inboxes created by that key keep working until they expire; we just null
+  // out the ownership pointer so future API requests cannot manage them.
+  await env.DB.prepare(`UPDATE inboxes SET api_key_id = NULL WHERE api_key_id = ?`)
+    .bind(id)
+    .run();
+}
+
+export async function touchApiKey(env: Env, id: string): Promise<void> {
+  await env.DB.prepare(
+    `UPDATE api_keys SET last_used_at = ? WHERE id = ?`,
+  )
+    .bind(nowSec(), id)
+    .run();
+}
+
+// Variant of createInbox that records ownership by an API key.
+export async function createInboxOwnedByApiKey(
+  env: Env,
+  address: string,
+  ttlSeconds: number,
+  apiKeyId: string,
+): Promise<InboxRow> {
+  const now = nowSec();
+  const token = generateToken();
+  await env.DB.prepare(
+    `INSERT INTO inboxes (address, token, created_at, expires_at, last_seen_at, api_key_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(address, token, now, now + ttlSeconds, now, apiKeyId)
+    .run();
+  await env.DB.prepare(
+    `UPDATE stats SET value = value + 1 WHERE key = 'total_inboxes'`,
+  ).run();
+  return { address, token, created_at: now, expires_at: now + ttlSeconds, last_seen_at: now };
+}
+
+export async function isInboxOwnedByApiKey(
+  env: Env,
+  address: string,
+  apiKeyId: string,
+): Promise<boolean> {
+  const r = await env.DB.prepare(
+    `SELECT 1 FROM inboxes WHERE address = ? AND api_key_id = ?`,
+  )
+    .bind(address.toLowerCase(), apiKeyId)
+    .first();
+  return !!r;
+}
+
+export async function listInboxesForApiKey(
+  env: Env,
+  apiKeyId: string,
+  limit = 100,
+): Promise<InboxRow[]> {
+  const r = await env.DB.prepare(
+    `SELECT address, token, created_at, expires_at, last_seen_at
+       FROM inboxes WHERE api_key_id = ?
+      ORDER BY created_at DESC LIMIT ?`,
+  )
+    .bind(apiKeyId, limit)
+    .all<InboxRow>();
+  return r.results ?? [];
+}
+
+export async function listWebhookKeysForAddress(
+  env: Env,
+  address: string,
+): Promise<{ webhook_url: string; webhook_secret: string | null }[]> {
+  // Find every API key whose webhook should fire for this inbox: either it
+  // owns the inbox, or it has a global webhook (no inbox association needed -
+  // not implemented here, but easy to extend).
+  const r = await env.DB.prepare(
+    `SELECT k.webhook_url, k.webhook_secret
+       FROM api_keys k
+       JOIN inboxes  i ON i.api_key_id = k.id
+      WHERE i.address = ?
+        AND k.enabled = 1
+        AND k.webhook_url IS NOT NULL
+        AND k.webhook_url <> ''`,
+  )
+    .bind(address.toLowerCase())
+    .all<{ webhook_url: string; webhook_secret: string | null }>();
+  return r.results ?? [];
 }

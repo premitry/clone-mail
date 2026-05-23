@@ -9,6 +9,7 @@
 import type { Env } from "./types";
 import { handleApi } from "./api";
 import { handleAdmin } from "./admin";
+import { handleV1 } from "./v1";
 import { handleIncomingEmail } from "./email";
 import { cleanupExpired, seedDomainsFromEnv } from "./db";
 import { getSupportedDomains } from "./utils";
@@ -43,6 +44,12 @@ export default {
       return withSecurityHeaders(res);
     }
 
+    if (url.pathname.startsWith("/v1/")) {
+      ctx.waitUntil(ensureDomainsSeeded(env));
+      const res = await handleV1(request, env, ctx, url);
+      return withSecurityHeaders(res);
+    }
+
     if (url.pathname.startsWith("/api/")) {
       ctx.waitUntil(ensureDomainsSeeded(env));
       const res = await handleApi(request, env, ctx, url);
@@ -54,6 +61,14 @@ export default {
       const adminUrl = new URL(request.url);
       adminUrl.pathname = "/admin.html";
       const res = await env.ASSETS.fetch(new Request(adminUrl, request));
+      return withSecurityHeaders(res);
+    }
+
+    // Pretty docs URL: /docs and /docs/ -> /docs.html
+    if (url.pathname === "/docs" || url.pathname === "/docs/") {
+      const docsUrl = new URL(request.url);
+      docsUrl.pathname = "/docs.html";
+      const res = await env.ASSETS.fetch(new Request(docsUrl, request));
       return withSecurityHeaders(res);
     }
 

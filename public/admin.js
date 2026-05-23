@@ -11,6 +11,7 @@ const state = {
   config: null,
   domains: [],
   inboxes: { rows: [], total: 0, offset: 0, q: "", domain: "" },
+  apikeys: [],
   currentTab: "overview",
 };
 
@@ -70,6 +71,12 @@ function bindUI() {
   });
 
   document.getElementById("cleanup-btn").addEventListener("click", runCleanup);
+
+  // API key modal
+  document.getElementById("add-key-btn").addEventListener("click", openAddKey);
+  document.getElementById("add-key-form").addEventListener("submit", onAddKey);
+  document.getElementById("show-key-copy").addEventListener("click", copySecretBox.bind(null, "show-key-value"));
+  document.getElementById("show-key-secret-copy").addEventListener("click", copySecretBox.bind(null, "show-key-secret-value"));
 
   document.querySelectorAll("[data-close]").forEach((el) => {
     el.addEventListener("click", (e) => {
@@ -197,6 +204,7 @@ function switchTab(name) {
   if (name === "overview") loadOverview();
   else if (name === "domains") loadDomains();
   else if (name === "inboxes") { loadDomainsForFilter(); loadInboxes(); }
+  else if (name === "apikeys") loadApiKeys();
 }
 
 // ----------------------------------------------------------------------------
@@ -487,4 +495,153 @@ function confirmDialog(title, body) {
     dlg.addEventListener("close", onClose);
     dlg.showModal();
   });
+}
+
+
+
+// ----------------------------------------------------------------------------
+// API keys
+// ----------------------------------------------------------------------------
+async function loadApiKeys() {
+  try {
+    const res = await api("/api/admin/api-keys");
+    state.apikeys = res.api_keys;
+    renderApiKeys();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function renderApiKeys() {
+  const tbody = document.getElementById("apikeys-body");
+  tbody.innerHTML = "";
+  if (!state.apikeys.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="muted">Belum ada API key.</td></tr>`;
+    return;
+  }
+  for (const k of state.apikeys) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${escapeHtml(k.name)}</td>
+      <td><code>${escapeHtml(k.prefix)}…</code></td>
+      <td class="num">${k.rate_limit}</td>
+      <td class="muted small">${k.webhook_url ? `${escapeHtml(k.webhook_url)}${k.has_webhook_secret ? " 🔒" : ""}` : "-"}</td>
+      <td>
+        <label class="switch">
+          <input type="checkbox" ${k.enabled ? "checked" : ""} data-action="toggle" data-id="${k.id}" />
+          <span class="switch-track"></span>
+        </label>
+      </td>
+      <td class="muted small">${k.last_used_at ? formatDate(k.last_used_at) : "-"}</td>
+      <td class="actions-col">
+        <button class="ghost-btn" data-action="rotate-secret" data-id="${k.id}" title="Rotate webhook secret">↻</button>
+        <button class="danger-btn" data-action="delete" data-id="${k.id}">Hapus</button>
+      </td>`;
+    tbody.appendChild(tr);
+  }
+  tbody.querySelectorAll('[data-action="toggle"]').forEach((el) => {
+    el.addEventListener("change", () => toggleApiKey(el.dataset.id, el.checked));
+  });
+  tbody.querySelectorAll('[data-action="rotate-secret"]').forEach((el) => {
+    el.addEventListener("click", () => rotateWebhookSecret(el.dataset.id));
+  });
+  tbody.querySelectorAll('[data-action="delete"]').forEach((el) => {
+    el.addEventListener("click", () => deleteApiKey(el.dataset.id));
+  });
+}
+
+function openAddKey() {
+  document.getElementById("new-key-name").value = "";
+  document.getElementById("new-key-rate").value = "60";
+  document.getElementById("new-key-webhook").value = "";
+  document.getElementById("new-key-note").value = "";
+  document.getElementById("new-key-secret").checked = true;
+  document.getElementById("add-key-modal").showModal();
+}
+
+async function onAddKey(e) {
+  e.preventDefault();
+  const dlg = document.getElementById("add-key-modal");
+  const body = {
+    name: document.getElementById("new-key-name").value.trim(),
+    rate_limit: parseInt(document.getElementById("new-key-rate").value, 10) || 60,
+    webhook_url: document.getElementById("new-key-webhook").value.trim() || null,
+    set_webhook_secret: document.getElementById("new-key-secret").checked,
+    note: document.getElementById("new-key-note").value.trim() || null,
+  };
+  try {
+    const res = await api("/api/admin/api-keys", { method: "POST", body: JSON.stringify(body) });
+    dlg.close();
+    showOnceCreatedKey(res.api_key);
+    loadApiKeys();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function showOnceCreatedKey(k) {
+  const dlg = document.getElementById("show-key-modal");
+  const valueEl = document.getElementById("show-key-value");
+  valueEl.dataset.value = k.plaintext;
+  // Insert plaintext but keep the copy button.
+  valueEl.firstChild?.nodeType === 3 ? valueEl.firstChild.remove() : null;
+  valueEl.insertBefore(document.createTextNode(k.plaintext + " "), valueEl.firstChild);
+
+  const secretRow = document.getElementById("show-key-secret-row");
+  if (k.webhook_secret) {
+    secretRow.classList.remove("hidden");
+    const sEl = document.getElementById("show-key-secret-value");
+    sEl.dataset.value = k.webhook_secret;
+    sEl.firstChild?.nodeType === 3 ? sEl.firstChild.remove() : null;
+    sEl.insertBefore(document.createTextNode(k.webhook_secret + " "), sEl.firstChild);
+  } else {
+    secretRow.classList.add("hidden");
+  }
+  dlg.showModal();
+}
+
+function copySecretBox(elId) {
+  const el = document.getElementById(elId);
+  const v = el.dataset.value || "";
+  navigator.clipboard?.writeText(v).then(() => toast("Tersalin"));
+}
+
+async function toggleApiKey(id, enabled) {
+  try {
+    await api(`/api/admin/api-keys/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) });
+    toast(enabled ? "Key diaktifkan" : "Key dinonaktifkan");
+  } catch (e) {
+    toast(e.message);
+    loadApiKeys();
+  }
+}
+
+async function rotateWebhookSecret(id) {
+  const ok = await confirmDialog("Rotate webhook secret?", "Webhook secret lama akan invalid. Pastikan service kamu siap pakai secret baru.");
+  if (!ok) return;
+  try {
+    const res = await api(`/api/admin/api-keys/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ rotate_webhook_secret: true }),
+    });
+    if (res.webhook_secret) {
+      // Reuse the show-once modal but only for the secret.
+      showOnceCreatedKey({ plaintext: "(unchanged - api key tidak berubah)", webhook_secret: res.webhook_secret });
+    }
+    loadApiKeys();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function deleteApiKey(id) {
+  const ok = await confirmDialog("Hapus API key?", "Inbox yang dibuat oleh key ini tetap ada sampai expired, tapi key tidak bisa lagi mengaksesnya. Lanjut?");
+  if (!ok) return;
+  try {
+    await api(`/api/admin/api-keys/${id}`, { method: "DELETE" });
+    toast("API key dihapus");
+    loadApiKeys();
+  } catch (e) {
+    toast(e.message);
+  }
 }

@@ -56,6 +56,7 @@
       <button type="button" class="tab-btn active" role="tab" data-tab="overview" aria-selected="true">Overview</button>
       <button type="button" class="tab-btn" role="tab" data-tab="domains" aria-selected="false">Domains</button>
       <button type="button" class="tab-btn" role="tab" data-tab="inboxes" aria-selected="false">Inboxes</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="apikeys" aria-selected="false">API Keys</button>
       <button type="button" class="tab-btn" role="tab" data-tab="tools" aria-selected="false">Tools</button>
     </nav>
 
@@ -168,6 +169,38 @@
       </footer>
     </section>
 
+    <!-- API Keys -->
+    <section id="tab-apikeys" class="tab-panel hidden" role="tabpanel">
+      <header class="panel-header">
+        <h2 class="admin-h2">API Keys</h2>
+        <button id="add-key-btn" type="button" class="primary-btn">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Buat API key</span>
+        </button>
+      </header>
+      <div class="callout">
+        Bagikan API key ke developer atau service yang butuh akses programatik. Setiap key hanya bisa baca/kelola inbox yang dia buat sendiri lewat <code>POST /v1/inboxes</code>. Lihat <a href="/docs" target="_blank" rel="noopener">dokumentasi publik</a>.
+      </div>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Prefix</th>
+              <th class="num">Rate / menit</th>
+              <th>Webhook</th>
+              <th>Status</th>
+              <th>Last used</th>
+              <th class="actions-col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="apikeys-body">
+            <tr><td colspan="7" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Tools -->
     <section id="tab-tools" class="tab-panel hidden" role="tabpanel">
       <h2 class="admin-h2">Tools</h2>
@@ -221,6 +254,51 @@
       <div class="modal-actions">
         <button type="button" class="ghost-btn" data-close>Batal</button>
         <button type="button" id="confirm-ok" class="danger-btn">Lanjutkan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add API key modal -->
+  <dialog id="add-key-modal" class="modal">
+    <form method="dialog" id="add-key-form">
+      <h3>Buat API key baru</h3>
+      <p class="muted small">Plaintext key hanya ditampilkan SEKALI setelah dibuat. Simpan dengan baik.</p>
+      <label for="new-key-name">Nama (label)</label>
+      <input id="new-key-name" type="text" placeholder="cth: integrasi-staging" required />
+      <label for="new-key-rate">Rate limit (req/menit)</label>
+      <input id="new-key-rate" type="number" min="1" max="6000" value="60" />
+      <label for="new-key-webhook">Webhook URL (opsional, HTTPS)</label>
+      <input id="new-key-webhook" type="url" placeholder="https://example.com/webhook" pattern="https://.*" />
+      <label class="checkbox-row">
+        <input id="new-key-secret" type="checkbox" checked />
+        <span>Generate webhook signing secret</span>
+      </label>
+      <label for="new-key-note">Catatan (opsional)</label>
+      <input id="new-key-note" type="text" placeholder="kepunyaan tim X" />
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" data-close>Batal</button>
+        <button type="submit" class="primary-btn">Buat</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Show key once modal -->
+  <dialog id="show-key-modal" class="modal">
+    <form method="dialog">
+      <h3>API key dibuat</h3>
+      <p class="muted small">Simpan key ini sekarang juga — tidak akan ditampilkan lagi.</p>
+      <label class="muted small">API key</label>
+      <div class="secret-box" id="show-key-value">
+        <button type="button" class="secret-copy" id="show-key-copy">Copy</button>
+      </div>
+      <div id="show-key-secret-row" class="hidden">
+        <label class="muted small">Webhook secret</label>
+        <div class="secret-box" id="show-key-secret-value">
+          <button type="button" class="secret-copy" id="show-key-secret-copy">Copy</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="primary-btn" data-close>Sudah saya simpan</button>
       </div>
     </form>
   </dialog>
