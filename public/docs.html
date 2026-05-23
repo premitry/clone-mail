@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="id" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Public REST API documentation for EmailNih temporary email service." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <title>API Docs - EmailNih</title>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <a class="brand" href="/" aria-label="EmailNih">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="6" width="28" height="20" rx="6" fill="currentColor" opacity=".15"/>
+        <path d="M4 10l12 8 12-8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="2" y="6" width="28" height="20" rx="6" stroke="currentColor" stroke-width="2.4" fill="none"/>
+      </svg>
+      <span class="brand-text">Email<span class="brand-accent">Nih</span> <span class="admin-tag">API</span></span>
+    </a>
+    <nav class="topbar-actions">
+      <a class="ghost-btn" href="/">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <span>Site</span>
+      </a>
+      <button id="theme-btn" type="button" class="icon-btn" aria-label="Theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.2 4.2l2.1 2.1"/><path d="M17.7 17.7l2.1 2.1"/><path d="M4.2 19.8l2.1-2.1"/><path d="M17.7 6.3l2.1-2.1"/></g></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 119.5 4a7 7 0 0010.5 10.5z" fill="currentColor"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main class="docs-container">
+    <div class="docs-header">
+      <h1>EmailNih Public API</h1>
+      <p class="muted">REST API untuk membuat alamat email sementara dan mengambil pesan secara programatik. Base URL: <code>https://emailnih.net</code></p>
+    </div>
+
+    <nav class="docs-toc">
+      <h3>Daftar isi</h3>
+      <ul>
+        <li><a href="#auth">Autentikasi</a></li>
+        <li><a href="#rate-limit">Rate limit</a></li>
+        <li><a href="#post-inbox">Buat inbox</a></li>
+        <li><a href="#list-inboxes">List inbox</a></li>
+        <li><a href="#get-inbox">Detail inbox</a></li>
+        <li><a href="#delete-inbox">Hapus inbox</a></li>
+        <li><a href="#list-messages">List pesan</a></li>
+        <li><a href="#get-message">Detail pesan</a></li>
+        <li><a href="#delete-message">Hapus pesan</a></li>
+        <li><a href="#webhooks">Webhooks</a></li>
+        <li><a href="#errors">Error codes</a></li>
+        <li><a href="#examples">Contoh integrasi</a></li>
+      </ul>
+    </nav>
+
+    <section id="auth" class="docs-section">
+      <h2>Autentikasi</h2>
+      <p>Semua request ke <code>/v1/*</code> butuh API key. Minta API key ke admin (admin generate dari <a href="/admin">/admin → API Keys</a>). Format key: <code>enk_live_*</code>.</p>
+      <pre class="code-block"><code>Authorization: Bearer enk_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</code></pre>
+      <p class="muted small">Setiap key hanya bisa mengelola inbox yang dibuat oleh key itu sendiri.</p>
+    </section>
+
+    <section id="rate-limit" class="docs-section">
+      <h2>Rate limit</h2>
+      <p>Default 60 request/menit per API key. Bisa diatur per-key oleh admin. Kalau kena limit, server return <code>429</code> dengan header <code>Retry-After</code>.</p>
+    </section>
+
+    <section id="post-inbox" class="docs-section">
+      <div class="endpoint-row"><span class="method method-post">POST</span> <code>/v1/inboxes</code></div>
+      <p>Buat inbox baru. Server akan generate alamat acak kalau <code>local</code> tidak diisi.</p>
+      <h3>Body (JSON, opsional)</h3>
+      <table class="params-table">
+        <tr><th>Field</th><th>Tipe</th><th>Default</th><th>Keterangan</th></tr>
+        <tr><td><code>local</code></td><td>string</td><td>random</td><td>Bagian sebelum <code>@</code></td></tr>
+        <tr><td><code>domain</code></td><td>string</td><td>domain pertama yang aktif</td><td>Harus salah satu dari <code>GET /api/config</code></td></tr>
+        <tr><td><code>ttl_hours</code></td><td>number</td><td><code>INBOX_TTL_HOURS</code></td><td>1 - 168 jam</td></tr>
+      </table>
+      <h3>Response</h3>
+<pre class="code-block"><code>{
+  "ok": true,
+  "inbox": {
+    "address": "swift.tiger.7k3p@emailnih.net",
+    "inbox_token": "abcd1234...",
+    "created_at": 1748024400,
+    "expires_at": 1748110800
+  }
+}</code></pre>
+      <h3>cURL</h3>
+<pre class="code-block"><code>curl -X POST https://emailnih.net/v1/inboxes \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"ttl_hours": 24}'</code></pre>
+    </section>
+
+    <section id="list-inboxes" class="docs-section">
+      <div class="endpoint-row"><span class="method method-get">GET</span> <code>/v1/inboxes</code></div>
+      <p>List semua inbox yang dibuat oleh API key ini (max 100 terakhir).</p>
+<pre class="code-block"><code>curl https://emailnih.net/v1/inboxes \
+  -H "Authorization: Bearer $API_KEY"</code></pre>
+    </section>
+
+    <section id="get-inbox" class="docs-section">
+      <div class="endpoint-row"><span class="method method-get">GET</span> <code>/v1/inboxes/{address}</code></div>
+      <p>Detail satu inbox. Hanya bisa dilihat kalau dibuat oleh API key kamu.</p>
+    </section>
+
+    <section id="delete-inbox" class="docs-section">
+      <div class="endpoint-row"><span class="method method-delete">DELETE</span> <code>/v1/inboxes/{address}</code></div>
+      <p>Hapus inbox + semua pesannya.</p>
+    </section>
+
+    <section id="list-messages" class="docs-section">
+      <div class="endpoint-row"><span class="method method-get">GET</span> <code>/v1/inboxes/{address}/messages</code></div>
+      <p>List metadata pesan (tanpa body).</p>
+<pre class="code-block"><code>{
+  "ok": true,
+  "messages": [
+    {
+      "id": "8c0f...",
+      "inbox": "swift.tiger.7k3p@emailnih.net",
+      "from": { "address": "no-reply@github.com", "name": "GitHub" },
+      "subject": "Verify your email",
+      "preview": "Click below to verify…",
+      "received_at": 1748024412,
+      "expires_at": 1748110812,
+      "has_attachments": false,
+      "size": 12345
+    }
+  ]
+}</code></pre>
+    </section>
+
+    <section id="get-message" class="docs-section">
+      <div class="endpoint-row"><span class="method method-get">GET</span> <code>/v1/messages/{id}</code></div>
+      <p>Pesan lengkap dengan body text dan HTML (HTML sudah di-sanitise).</p>
+<pre class="code-block"><code>{
+  "ok": true,
+  "message": {
+    "id": "8c0f...",
+    "inbox": "swift.tiger.7k3p@emailnih.net",
+    "from": { "address": "no-reply@github.com", "name": "GitHub" },
+    "to": "swift.tiger.7k3p@emailnih.net",
+    "subject": "Verify your email",
+    "text": "Plain body...",
+    "html": "&lt;sanitized html&gt;",
+    "received_at": 1748024412,
+    "expires_at": 1748110812,
+    "size": 12345,
+    "attachments": [
+      { "filename": "logo.png", "mimeType": "image/png", "size": 4321 }
+    ]
+  }
+}</code></pre>
+    </section>
+
+    <section id="delete-message" class="docs-section">
+      <div class="endpoint-row"><span class="method method-delete">DELETE</span> <code>/v1/messages/{id}</code></div>
+    </section>
+
+    <section id="webhooks" class="docs-section">
+      <h2>Webhooks</h2>
+      <p>Saat email masuk ke salah satu inbox milik API key kamu, kami POST payload ini ke <code>webhook_url</code> yang kamu set di admin:</p>
+<pre class="code-block"><code>{
+  "event": "message.received",
+  "inbox": "swift.tiger.7k3p@emailnih.net",
+  "message": {
+    "id": "8c0f...",
+    "from": { "address": "no-reply@github.com", "name": "GitHub" },
+    "subject": "Verify your email",
+    "preview": "Click below to verify…",
+    "received_at": 1748024412,
+    "size": 12345,
+    "has_attachments": false
+  }
+}</code></pre>
+      <p>Verifikasi keaslian dengan header <code>X-EmailNih-Signature: sha256=&lt;hex&gt;</code>:</p>
+<pre class="code-block"><code>// Node.js verification example
+import crypto from "node:crypto";
+
+function verify(rawBody, signature, secret) {
+  const expected = "sha256=" + crypto
+    .createHmac("sha256", secret)
+    .update(rawBody)
+    .digest("hex");
+  return crypto.timingSafeEqual(
+    Buffer.from(expected),
+    Buffer.from(signature),
+  );
+}</code></pre>
+      <p class="muted small">URL harus HTTPS. Webhook delivery best-effort (no retry untuk MVP). Set webhook secret di admin untuk dapat header signature.</p>
+    </section>
+
+    <section id="errors" class="docs-section">
+      <h2>Error codes</h2>
+      <table class="params-table">
+        <tr><th>HTTP</th><th>Code</th><th>Arti</th></tr>
+        <tr><td>400</td><td><code>bad_local</code> / <code>bad_domain</code></td><td>Input invalid</td></tr>
+        <tr><td>401</td><td><code>missing_api_key</code> / <code>invalid_api_key</code></td><td>Auth gagal</td></tr>
+        <tr><td>404</td><td><code>not_found</code></td><td>Resource bukan milik key kamu</td></tr>
+        <tr><td>409</td><td><code>address_taken</code></td><td>Pilih local yang lain</td></tr>
+        <tr><td>429</td><td><code>rate_limited</code></td><td>Tunggu sesuai <code>Retry-After</code></td></tr>
+        <tr><td>503</td><td><code>no_domain</code></td><td>Belum ada domain aktif</td></tr>
+      </table>
+    </section>
+
+    <section id="examples" class="docs-section">
+      <h2>Contoh integrasi</h2>
+
+      <h3>Node.js</h3>
+<pre class="code-block"><code>const API = "https://emailnih.net";
+const KEY = process.env.EMAILNIH_KEY;
+
+async function getOtp() {
+  // 1. Buat inbox
+  const r1 = await fetch(`${API}/v1/inboxes`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${KEY}` },
+  });
+  const { inbox } = await r1.json();
+
+  // 2. Pakai inbox.address di form pendaftaran target
+  await register(inbox.address);
+
+  // 3. Polling sampai pesan masuk (max 60 detik)
+  for (let i = 0; i &lt; 30; i++) {
+    await new Promise((r) =&gt; setTimeout(r, 2000));
+    const r2 = await fetch(
+      `${API}/v1/inboxes/${encodeURIComponent(inbox.address)}/messages`,
+      { headers: { authorization: `Bearer ${KEY}` } },
+    );
+    const { messages } = await r2.json();
+    if (messages?.length) {
+      const r3 = await fetch(`${API}/v1/messages/${messages[0].id}`, {
+        headers: { authorization: `Bearer ${KEY}` },
+      });
+      const { message } = await r3.json();
+      const otp = (message.text.match(/\\b\\d{4,8}\\b/) || [])[0];
+      return otp;
+    }
+  }
+  throw new Error("OTP timeout");
+}</code></pre>
+
+      <h3>Python</h3>
+<pre class="code-block"><code>import os, time, requests, re
+
+API = "https://emailnih.net"
+H = {"Authorization": f"Bearer {os.environ['EMAILNIH_KEY']}"}
+
+inbox = requests.post(f"{API}/v1/inboxes", headers=H).json()["inbox"]
+print("Use:", inbox["address"])
+
+for _ in range(30):
+    time.sleep(2)
+    msgs = requests.get(
+        f"{API}/v1/inboxes/{inbox['address']}/messages",
+        headers=H,
+    ).json()["messages"]
+    if msgs:
+        msg = requests.get(f"{API}/v1/messages/{msgs[0]['id']}", headers=H).json()["message"]
+        m = re.search(r"\\b\\d{4,8}\\b", msg["text"])
+        if m:
+            print("OTP:", m.group())
+            break</code></pre>
+
+      <h3>Bash + jq</h3>
+<pre class="code-block"><code>API=https://emailnih.net
+ADDR=$(curl -s -X POST $API/v1/inboxes -H "Authorization: Bearer $API_KEY" | jq -r .inbox.address)
+echo "Inbox: $ADDR"
+while :; do
+  COUNT=$(curl -s "$API/v1/inboxes/$ADDR/messages" \
+    -H "Authorization: Bearer $API_KEY" | jq '.messages | length')
+  [ "$COUNT" -gt 0 ] &amp;&amp; break
+  sleep 2
+done
+curl -s "$API/v1/inboxes/$ADDR/messages" -H "Authorization: Bearer $API_KEY" \
+  | jq -r '.messages[0].id' \
+  | xargs -I{} curl -s "$API/v1/messages/{}" -H "Authorization: Bearer $API_KEY" \
+  | jq</code></pre>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>EmailNih · <a href="/">Home</a> · <a href="/admin">Admin</a> · MIT License</p>
+  </footer>
+
+  <script src="/docs.js" type="module"></script>
+</body>
+</html>

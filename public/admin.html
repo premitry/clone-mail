@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="id" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <title>EmailNih Admin</title>
+</head>
+<body class="admin-body">
+  <header class="topbar" role="banner">
+    <a class="brand" href="/admin" aria-label="EmailNih Admin">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="2" y="6" width="28" height="20" rx="5" fill="currentColor" opacity=".15"/>
+        <path d="M4 10l12 8 12-8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="2" y="6" width="28" height="20" rx="5" stroke="currentColor" stroke-width="2.4" fill="none"/>
+      </svg>
+      <span class="brand-text">Email<span class="brand-accent">Nih</span> <span class="admin-tag">Admin</span></span>
+    </a>
+    <nav class="topbar-actions" aria-label="Admin actions">
+      <a class="ghost-btn" href="/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M14 3h7v7M21 3l-9 9M5 5h6v2H7v10h10v-4h2v6H5z" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <span>Site</span>
+      </a>
+      <button id="theme-btn" type="button" class="icon-btn" aria-label="Ganti tema">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.2 4.2l2.1 2.1"/><path d="M17.7 17.7l2.1 2.1"/><path d="M4.2 19.8l2.1-2.1"/><path d="M17.7 6.3l2.1-2.1"/></g></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 119.5 4a7 7 0 0010.5 10.5z" fill="currentColor"/></svg>
+      </button>
+      <button id="logout-btn" type="button" class="ghost-btn hidden">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M16 17l5-5-5-5M21 12H9M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <span>Logout</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Login screen -->
+  <section id="login-screen" class="login-screen">
+    <form id="login-form" class="login-card">
+      <h1>Admin login</h1>
+      <p class="muted small">Masukkan <code>ADMIN_TOKEN</code> yang kamu set lewat <code>wrangler secret put ADMIN_TOKEN</code>.</p>
+      <label for="admin-token" class="visually-hidden">Admin token</label>
+      <input id="admin-token" type="password" required autocomplete="current-password"
+             placeholder="Admin token" autofocus spellcheck="false" />
+      <button type="submit" class="primary-btn">Masuk</button>
+      <p id="login-error" class="login-error"></p>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <main id="dashboard" class="container admin-container hidden">
+    <nav class="admin-tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" class="tab-btn active" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="domains" aria-selected="false">Domains</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="inboxes" aria-selected="false">Inboxes</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="apikeys" aria-selected="false">API Keys</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+    </nav>
+
+    <!-- Overview -->
+    <section id="tab-overview" class="tab-panel" role="tabpanel">
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">Active inboxes</div><div id="stat-active-inbox" class="stat-value">-</div></div>
+        <div class="stat-card"><div class="stat-label">Active messages</div><div id="stat-active-msg" class="stat-value">-</div></div>
+        <div class="stat-card"><div class="stat-label">New inboxes / 24h</div><div id="stat-recent-inbox" class="stat-value">-</div></div>
+        <div class="stat-card"><div class="stat-label">New messages / 24h</div><div id="stat-recent-msg" class="stat-value">-</div></div>
+        <div class="stat-card"><div class="stat-label">Total inboxes ever</div><div id="stat-total-inbox" class="stat-value">-</div></div>
+        <div class="stat-card"><div class="stat-label">Total messages ever</div><div id="stat-total-msg" class="stat-value">-</div></div>
+      </div>
+
+      <h2 class="admin-h2">Per-domain breakdown</h2>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Domain</th>
+              <th>Status</th>
+              <th class="num">Active inboxes</th>
+              <th class="num">Total inboxes</th>
+              <th class="num">Active messages</th>
+              <th class="num">Total messages</th>
+            </tr>
+          </thead>
+          <tbody id="domain-stats-body">
+            <tr><td colspan="6" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Domains -->
+    <section id="tab-domains" class="tab-panel hidden" role="tabpanel">
+      <header class="panel-header">
+        <h2 class="admin-h2">Domains</h2>
+        <button id="add-domain-btn" type="button" class="primary-btn">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Tambah domain</span>
+        </button>
+      </header>
+
+      <div class="callout">
+        <strong>Penting:</strong> Setelah menambah domain di sini, kamu tetap perlu konfigurasi di Cloudflare:
+        <ol>
+          <li>Add Site → masukkan nameserver domain ke Cloudflare</li>
+          <li>Email → Email Routing → Enable (MX otomatis ditambahkan)</li>
+          <li>Routes → Catch-all → Send to a Worker → <code>emailnih</code></li>
+          <li>Toggle <em>Enabled</em> di sini setelah Routes aktif</li>
+        </ol>
+      </div>
+
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Domain</th>
+              <th>Status</th>
+              <th>Catatan</th>
+              <th>Ditambahkan</th>
+              <th class="actions-col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="domains-body">
+            <tr><td colspan="5" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Inboxes -->
+    <section id="tab-inboxes" class="tab-panel hidden" role="tabpanel">
+      <header class="panel-header">
+        <h2 class="admin-h2">Inboxes</h2>
+        <div class="filter-row">
+          <input id="inbox-search" type="search" placeholder="Cari alamat…" autocomplete="off" />
+          <select id="inbox-domain-filter">
+            <option value="">Semua domain</option>
+          </select>
+          <button id="inbox-reload" type="button" class="ghost-btn">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 12a8 8 0 10-2.34 5.66M20 4v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Address</th>
+              <th class="num">Pesan</th>
+              <th class="num">Belum dibaca</th>
+              <th>Dibuat</th>
+              <th>Kedaluwarsa</th>
+              <th>Last seen</th>
+              <th class="actions-col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="inbox-body">
+            <tr><td colspan="7" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <footer class="pagination">
+        <button id="inbox-prev" type="button" class="ghost-btn">‹ Sebelumnya</button>
+        <span id="inbox-page-info" class="muted small"></span>
+        <button id="inbox-next" type="button" class="ghost-btn">Berikutnya ›</button>
+      </footer>
+    </section>
+
+    <!-- API Keys -->
+    <section id="tab-apikeys" class="tab-panel hidden" role="tabpanel">
+      <header class="panel-header">
+        <h2 class="admin-h2">API Keys</h2>
+        <button id="add-key-btn" type="button" class="primary-btn">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>Buat API key</span>
+        </button>
+      </header>
+      <div class="callout">
+        Bagikan API key ke developer atau service yang butuh akses programatik. Setiap key hanya bisa baca/kelola inbox yang dia buat sendiri lewat <code>POST /v1/inboxes</code>. Lihat <a href="/docs" target="_blank" rel="noopener">dokumentasi publik</a>.
+      </div>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Prefix</th>
+              <th class="num">Rate / menit</th>
+              <th>Webhook</th>
+              <th>Status</th>
+              <th>Last used</th>
+              <th class="actions-col">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="apikeys-body">
+            <tr><td colspan="7" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tools -->
+    <section id="tab-tools" class="tab-panel hidden" role="tabpanel">
+      <h2 class="admin-h2">Tools</h2>
+      <div class="tools-grid">
+        <div class="tool-card">
+          <h3>Manual cleanup</h3>
+          <p class="muted small">Cron berjalan tiap 30 menit, tapi kamu bisa picu manual sekarang.</p>
+          <button id="cleanup-btn" type="button" class="secondary-btn">Jalankan cleanup</button>
+          <p id="cleanup-result" class="muted small"></p>
+        </div>
+        <div class="tool-card">
+          <h3>System info</h3>
+          <ul class="kv">
+            <li><span>Site</span><strong id="info-site">—</strong></li>
+            <li><span>Default lang</span><strong id="info-lang">—</strong></li>
+            <li><span>Inbox TTL</span><strong id="info-inbox-ttl">—</strong></li>
+            <li><span>Message TTL</span><strong id="info-msg-ttl">—</strong></li>
+            <li><span>Max msg / inbox</span><strong id="info-cap">—</strong></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add domain modal -->
+  <dialog id="add-domain-modal" class="modal">
+    <form method="dialog" id="add-domain-form">
+      <h3>Tambah domain</h3>
+      <p class="muted small">Setelah ditambah, jangan lupa konfigurasi di Cloudflare (lihat callout di tab Domains).</p>
+      <label for="new-domain">Domain</label>
+      <input id="new-domain" type="text" placeholder="contoh.com" required spellcheck="false"
+             pattern="[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,63}" />
+      <label for="new-domain-note">Catatan (opsional)</label>
+      <input id="new-domain-note" type="text" placeholder="cth: domain pribadi, alias kantor, dst." />
+      <label class="checkbox-row">
+        <input id="new-domain-enabled" type="checkbox" checked />
+        <span>Aktifkan langsung</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" data-close>Batal</button>
+        <button type="submit" class="primary-btn">Tambah</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm modal (generic) -->
+  <dialog id="confirm-modal" class="modal">
+    <form method="dialog">
+      <h3 id="confirm-title">Konfirmasi</h3>
+      <p id="confirm-body" class="muted"></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" data-close>Batal</button>
+        <button type="button" id="confirm-ok" class="danger-btn">Lanjutkan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add API key modal -->
+  <dialog id="add-key-modal" class="modal">
+    <form method="dialog" id="add-key-form">
+      <h3>Buat API key baru</h3>
+      <p class="muted small">Plaintext key hanya ditampilkan SEKALI setelah dibuat. Simpan dengan baik.</p>
+      <label for="new-key-name">Nama (label)</label>
+      <input id="new-key-name" type="text" placeholder="cth: integrasi-staging" required />
+      <label for="new-key-rate">Rate limit (req/menit)</label>
+      <input id="new-key-rate" type="number" min="1" max="6000" value="60" />
+      <label for="new-key-webhook">Webhook URL (opsional, HTTPS)</label>
+      <input id="new-key-webhook" type="url" placeholder="https://example.com/webhook" pattern="https://.*" />
+      <label class="checkbox-row">
+        <input id="new-key-secret" type="checkbox" checked />
+        <span>Generate webhook signing secret</span>
+      </label>
+      <label for="new-key-note">Catatan (opsional)</label>
+      <input id="new-key-note" type="text" placeholder="kepunyaan tim X" />
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" data-close>Batal</button>
+        <button type="submit" class="primary-btn">Buat</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Show key once modal -->
+  <dialog id="show-key-modal" class="modal">
+    <form method="dialog">
+      <h3>API key dibuat</h3>
+      <p class="muted small">Simpan key ini sekarang juga — tidak akan ditampilkan lagi.</p>
+      <label class="muted small">API key</label>
+      <div class="secret-box" id="show-key-value">
+        <button type="button" class="secret-copy" id="show-key-copy">Copy</button>
+      </div>
+      <div id="show-key-secret-row" class="hidden">
+        <label class="muted small">Webhook secret</label>
+        <div class="secret-box" id="show-key-secret-value">
+          <button type="button" class="secret-copy" id="show-key-secret-copy">Copy</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="primary-btn" data-close>Sudah saya simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/admin.js" type="module"></script>
+</body>
+</html>

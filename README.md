@@ -59,6 +59,7 @@ npx wrangler login
 npx wrangler d1 create emailnih-db        # salin database_id ke wrangler.toml
 npx wrangler kv namespace create emailnih-kv  # salin id ke wrangler.toml
 npm run db:migrate:remote
+npx wrangler secret put ADMIN_TOKEN       # untuk akses /admin
 npm run deploy
 ```
 
@@ -69,7 +70,27 @@ Lalu di Cloudflare dashboard:
 3. **Email Routing → Routes → Catch-all**: pilih action **Send to a Worker → emailnih**.
 4. **Workers & Pages → emailnih → Settings → Triggers → Custom Domains**: tambah `emailnih.net` dan `www.emailnih.net`.
 
-Selesai. Buka `https://emailnih.net`.
+Selesai. Buka `https://emailnih.net`. Admin panel tersedia di `https://emailnih.net/admin`.
+
+## Admin panel
+
+Akses di `https://emailnih.net/admin` (login pakai `ADMIN_TOKEN`).
+
+Fitur:
+- **Overview**: counter aktif, baru 24 jam, dan breakdown per-domain.
+- **Domains**: tambah / hapus / aktifkan / nonaktifkan domain. Tidak perlu redeploy.
+- **Inboxes**: cari, filter per domain, force-delete inbox apa pun.
+- **Tools**: tombol manual cleanup, info konfigurasi.
+
+### Menambah domain baru (multi-domain)
+
+1. Di Cloudflare dashboard, **Add Site** untuk domain baru → ganti nameserver di registrar → tunggu Active.
+2. **Email → Email Routing → Get started** untuk domain baru itu (MX otomatis ditambahkan).
+3. **Email Routing → Routes → Catch-all → Send to a Worker → `emailnih`**.
+4. Buka `https://emailnih.net/admin` → tab **Domains** → **Tambah domain** → masukkan domain baru.
+5. Selesai. User bisa langsung pilih domain itu di dropdown saat bikin alamat.
+
+> Catatan: Setelah langkah 1-3 selesai, domain ada di Cloudflare account yang sama dengan Worker. Step 4 cuma bilang ke aplikasi "domain ini boleh dipakai".
 
 ## Endpoint API (ringkas)
 
@@ -84,8 +105,18 @@ Selesai. Buka `https://emailnih.net`.
 | GET    | `/api/messages/:id`       | Bearer | Detail pesan (text + html) |
 | DELETE | `/api/messages/:id`       | Bearer | Hapus satu pesan |
 | GET    | `/api/stats`              | -      | Statistik publik |
+| POST   | `/api/admin/login`        | -      | Validasi admin token |
+| GET    | `/api/admin/me`           | Admin  | Cek token admin masih valid |
+| GET    | `/api/admin/stats`        | Admin  | Statistik lengkap + per-domain |
+| GET    | `/api/admin/domains`      | Admin  | Daftar domain |
+| POST   | `/api/admin/domains`      | Admin  | Tambah domain (`{domain, note?, enabled?}`) |
+| PATCH  | `/api/admin/domains/:d`   | Admin  | Update enabled / note |
+| DELETE | `/api/admin/domains/:d`   | Admin  | Hapus domain (`?cascade=1` untuk cascade) |
+| GET    | `/api/admin/inboxes`      | Admin  | List inbox (q, domain, limit, offset) |
+| DELETE | `/api/admin/inboxes/:addr`| Admin  | Force delete inbox |
+| POST   | `/api/admin/cleanup`      | Admin  | Jalankan cleanup expired sekarang |
 
-`Bearer` = token yang dikembalikan saat `POST /api/inboxes`.
+`Bearer` = token user dari `POST /api/inboxes`. `Admin` = `Authorization: Bearer <ADMIN_TOKEN>`.
 
 ## Konfigurasi (wrangler.toml `[vars]`)
 

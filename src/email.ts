@@ -6,10 +6,12 @@ import type { Env, AttachmentMeta, MessageRow } from "./types";
 import {
   getInboxByAddress,
   insertMessage,
+  isDomainEnabled,
+  listWebhookKeysForAddress,
   trimInboxToCap,
 } from "./db";
 import {
-  getSupportedDomains,
+  hmacSha256Hex,
   makePreview,
   nowSec,
   parseAddress,
@@ -30,8 +32,8 @@ export async function handleIncomingEmail(
     return;
   }
 
-  const supported = getSupportedDomains(env);
-  if (!supported.includes(parsed.domain)) {
+  const supported = await isDomainEnabled(env, parsed.domain);
+  if (!supported) {
     message.setReject("Domain not handled by this address");
     return;
   }
@@ -99,6 +101,50 @@ export async function handleIncomingEmail(
 
   const cap = parseInt(env.MAX_MESSAGES_PER_INBOX || "50", 10);
   ctx.waitUntil(trimInboxToCap(env, recipient, cap));
+
+  // Fire registered webhooks for this inbox (best-effort).
+  ctx.waitUntil(deliverWebhooks(env, recipient, row));
+}
+
+async function deliverWebhooks(env: Env, address: string, row: MessageRow): Promise<void> {
+  let targets;
+  try {
+    targets = await listWebhookKeysForAddress(env, address);
+  } catch {
+    return;
+  }
+  if (!targets.length) return;
+  const payload = JSON.stringify({
+    event: "message.received",
+    inbox: address,
+    message: {
+      id: row.id,
+      from: { address: row.from_addr, name: row.from_name },
+      subject: row.subject,
+      preview: row.preview,
+      received_at: row.received_at,
+      size: row.raw_size,
+      has_attachments: !!row.attachments_json,
+    },
+  });
+  await Promise.all(
+    targets.map(async (t) => {
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        "user-agent": "EmailNih-Webhook/1.0",
+      };
+      if (t.webhook_secret) {
+        try {
+          headers["x-emailnih-signature"] = "sha256=" + (await hmacSha256Hex(t.webhook_secret, payload));
+        } catch {/* ignore */}
+      }
+      try {
+        await fetch(t.webhook_url, { method: "POST", headers, body: payload });
+      } catch (e) {
+        console.warn("webhook delivery failed:", t.webhook_url, e);
+      }
+    }),
+  );
 }
 
 async function readStreamLimited(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {

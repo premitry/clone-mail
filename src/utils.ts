@@ -114,3 +114,65 @@ export function getSupportedDomains(env: { SUPPORTED_DOMAINS: string; DOMAIN: st
     .filter(Boolean);
   return list.length ? list : [env.DOMAIN.toLowerCase()];
 }
+
+// Constant-time string comparison for tokens.
+export function timingSafeEqualString(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
+}
+
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+export function isValidDomain(s: string): boolean {
+  if (!s) return false;
+  return DOMAIN_RE.test(s);
+}
+
+export function extractBearerToken(request: Request): string | null {
+  const auth = request.headers.get("authorization") || "";
+  const m = auth.match(/^Bearer\s+([A-Za-z0-9_.\-]+)$/i);
+  if (m) return m[1];
+  const url = new URL(request.url);
+  return url.searchParams.get("token");
+}
+
+// SHA-256 hex digest. Used to store API key fingerprints in D1 instead of
+// plaintext, so a database leak does not expose live credentials.
+export async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  const bytes = new Uint8Array(buf);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+// Generate an opaque public API key with a recognisable prefix so users can
+// identify it at a glance.
+export function generateApiKey(): string {
+  // 32 random alphanumeric chars after the prefix.
+  return `enk_live_${randomString(32, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}`;
+}
+
+// HMAC-SHA256 hex (used to sign webhook payloads).
+export async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  const bytes = new Uint8Array(sig);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
+  return out;
+}
