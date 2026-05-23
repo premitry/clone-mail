@@ -114,3 +114,29 @@ export function getSupportedDomains(env: { SUPPORTED_DOMAINS: string; DOMAIN: st
     .filter(Boolean);
   return list.length ? list : [env.DOMAIN.toLowerCase()];
 }
+
+// Constant-time string comparison for tokens.
+export function timingSafeEqualString(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  let result = 0;
+  for (let i = 0; i < a.length; i++) {
+    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return result === 0;
+}
+
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+export function isValidDomain(s: string): boolean {
+  if (!s) return false;
+  return DOMAIN_RE.test(s);
+}
+
+export function extractBearerToken(request: Request): string | null {
+  const auth = request.headers.get("authorization") || "";
+  const m = auth.match(/^Bearer\s+([A-Za-z0-9_.\-]+)$/i);
+  if (m) return m[1];
+  const url = new URL(request.url);
+  return url.searchParams.get("token");
+}

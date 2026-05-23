@@ -136,19 +136,33 @@ Cloudflare akan menampilkan banner verifikasi: status harus **Active**. Kalau pe
 3. Salin alamat itu, lalu kirim email dari Gmail / Yahoo / Outlook ke alamat tersebut.
 4. Dalam 5–15 detik kotak masuk akan menampilkan email tersebut.
 
-## 12. Set secret (opsional)
+## 12. Set secret (admin token)
 
 ```bash
 npx wrangler secret put ADMIN_TOKEN
-# masukkan token kuat untuk endpoint admin masa depan
+# masukkan token panjang & acak (mis. dari `openssl rand -hex 32`)
 
 npx wrangler secret put TURNSTILE_SECRET
 # kalau mau pasang Cloudflare Turnstile sebagai anti-bot
 ```
 
-## 13. Auto cleanup
+`ADMIN_TOKEN` dipakai untuk login ke `/admin`. Kalau belum di-set, semua endpoint admin akan return `503 admin_disabled`.
 
-Sudah aktif default lewat cron `*/30 * * * *` (setiap 30 menit). Tidak perlu konfigurasi manual.
+## 13. Tambah domain baru via admin (multi-domain)
+
+Sekarang kamu bisa tambah domain baru tanpa redeploy:
+
+1. Tambah domain baru ke Cloudflare account yang sama (Add Site → ubah nameserver).
+2. Enable Email Routing untuk domain baru tersebut.
+3. Routes → Catch-all → Send to a Worker → `emailnih`.
+4. Buka `https://emailnih.net/admin` → tab **Domains** → **Tambah domain** → masukkan domain baru → centang "Aktifkan langsung".
+5. Selesai. Domain baru otomatis muncul di dropdown user.
+
+Untuk menonaktifkan sementara: toggle switch di kolom Status. Untuk hapus permanen: tombol **Hapus** (cascade akan ikut menghapus inbox dan pesan).
+
+## 14. Auto cleanup
+
+Sudah aktif default lewat cron `*/30 * * * *` (setiap 30 menit). Tidak perlu konfigurasi manual. Bisa juga di-trigger manual dari **Admin → Tools → Jalankan cleanup**.
 
 ## Troubleshooting
 

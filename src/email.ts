@@ -6,10 +6,10 @@ import type { Env, AttachmentMeta, MessageRow } from "./types";
 import {
   getInboxByAddress,
   insertMessage,
+  isDomainEnabled,
   trimInboxToCap,
 } from "./db";
 import {
-  getSupportedDomains,
   makePreview,
   nowSec,
   parseAddress,
@@ -30,8 +30,8 @@ export async function handleIncomingEmail(
     return;
   }
 
-  const supported = getSupportedDomains(env);
-  if (!supported.includes(parsed.domain)) {
+  const supported = await isDomainEnabled(env, parsed.domain);
+  if (!supported) {
     message.setReject("Domain not handled by this address");
     return;
   }
