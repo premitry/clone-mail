@@ -1,0 +1,54 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "emailnih"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# Custom domain routes
+# Uncomment and adjust after Cloudflare Email Routing is enabled on the zone
+# [[routes]]
+# pattern = "emailnih.net"
+# custom_domain = true
+
+# [[routes]]
+# pattern = "www.emailnih.net"
+# custom_domain = true
+
+# Static assets (frontend) served from /public
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# D1 database for storing emails
+[[d1_databases]]
+binding = "DB"
+database_name = "emailnih-db"
+# Replace with the id printed by `wrangler d1 create emailnih-db`
+database_id = "REPLACE_WITH_DATABASE_ID"
+migrations_dir = "migrations"
+
+# KV for rate-limiting and inbox tokens (optional but recommended)
+[[kv_namespaces]]
+binding = "KV"
+# Replace with the id printed by `wrangler kv namespace create emailnih-kv`
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Cron trigger: cleanup expired inboxes every 30 minutes
+[triggers]
+crons = ["*/30 * * * *"]
+
+# Public configuration variables
+[vars]
+DOMAIN = "emailnih.net"
+SUPPORTED_DOMAINS = "emailnih.net"
+MESSAGE_TTL_HOURS = "24"
+INBOX_TTL_HOURS = "24"
+MAX_MESSAGES_PER_INBOX = "50"
+MAX_MESSAGE_SIZE_BYTES = "1048576"
+SITE_NAME = "EmailNih"
+DEFAULT_LANG = "id"
+
+# Secrets (set via `wrangler secret put`):
+# - ADMIN_TOKEN (optional, for /admin endpoints)
+# - TURNSTILE_SECRET (optional, for anti-bot on inbox creation)

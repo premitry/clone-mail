@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="EmailNih - email sementara gratis, anti spam. Buat alamat email sekali pakai untuk verifikasi tanpa membongkar email asli kamu." />
+  <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css" />
+  <title>EmailNih - Email Sementara Gratis</title>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <a class="brand" href="/" aria-label="EmailNih">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="2" y="6" width="28" height="20" rx="5" fill="currentColor" opacity=".15"/>
+        <path d="M4 10l12 8 12-8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="2" y="6" width="28" height="20" rx="5" stroke="currentColor" stroke-width="2.4" fill="none"/>
+      </svg>
+      <span class="brand-text">Email<span class="brand-accent">Nih</span></span>
+    </a>
+
+    <nav class="topbar-actions" aria-label="Pengaturan">
+      <button id="lang-btn" type="button" class="icon-btn" aria-label="Ganti bahasa" title="Bahasa">
+        <span id="lang-label">ID</span>
+      </button>
+      <button id="theme-btn" type="button" class="icon-btn" aria-label="Ganti tema" title="Tema">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.2 4.2l2.1 2.1"/><path d="M17.7 17.7l2.1 2.1"/><path d="M4.2 19.8l2.1-2.1"/><path d="M17.7 6.3l2.1-2.1"/></g></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 119.5 4a7 7 0 0010.5 10.5z" fill="currentColor"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main class="container" id="main">
+    <section class="hero">
+      <h1 data-i18n="hero.title">Email sementara, anti ribet.</h1>
+      <p data-i18n="hero.subtitle" class="hero-subtitle">Buat alamat sekali pakai untuk verifikasi, lindungi email asli kamu dari spam.</p>
+    </section>
+
+    <section class="address-card" aria-labelledby="address-label">
+      <div class="address-row">
+        <label id="address-label" class="visually-hidden" data-i18n="address.label">Alamat email kamu</label>
+        <input id="address-input" type="text" readonly aria-readonly="true"
+               value="" autocomplete="off" spellcheck="false" />
+        <button id="copy-btn" type="button" class="primary-btn" data-i18n="address.copy" disabled>
+          Salin
+        </button>
+      </div>
+
+      <div class="address-meta" id="address-meta">
+        <span id="status-pill" class="pill pill-muted" data-i18n="address.idle">Belum ada alamat</span>
+        <span id="expires-pill" class="pill pill-hidden" aria-live="polite"></span>
+      </div>
+
+      <div class="address-actions">
+        <button id="new-btn" type="button" class="secondary-btn">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M12 4v16m-8-8h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span data-i18n="actions.new">Alamat baru</span>
+        </button>
+        <button id="custom-btn" type="button" class="secondary-btn">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span data-i18n="actions.custom">Atur sendiri</span>
+        </button>
+        <button id="extend-btn" type="button" class="secondary-btn" disabled>
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+          <span data-i18n="actions.extend">Perpanjang</span>
+        </button>
+        <button id="qr-btn" type="button" class="secondary-btn" disabled>
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 14h3v3h-3zM14 18h3v3h-3zM18 18h3v3h-3z" fill="currentColor"/></svg>
+          <span data-i18n="actions.qr">QR</span>
+        </button>
+        <button id="delete-btn" type="button" class="danger-btn" disabled>
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 7h14M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M7 7l1 12a2 2 0 002 2h4a2 2 0 002-2l1-12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+          <span data-i18n="actions.delete">Hapus inbox</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="inbox" aria-labelledby="inbox-title">
+      <header class="inbox-header">
+        <h2 id="inbox-title" data-i18n="inbox.title">Kotak masuk</h2>
+        <div class="inbox-tools">
+          <span id="poll-status" class="muted" aria-live="polite"></span>
+          <button id="refresh-btn" type="button" class="ghost-btn" title="Refresh" data-i18n-title="actions.refreshTitle">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M20 12a8 8 0 10-2.34 5.66M20 4v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <ol id="message-list" class="message-list" aria-live="polite"></ol>
+
+      <div id="empty-state" class="empty-state">
+        <svg viewBox="0 0 64 64" aria-hidden="true" class="empty-illustration">
+          <rect x="6" y="14" width="52" height="36" rx="6" fill="currentColor" opacity=".12"/>
+          <path d="M10 20l22 16 22-16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="6" y="14" width="52" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        </svg>
+        <p data-i18n="inbox.empty">Belum ada pesan. Refresh akan otomatis berjalan tiap 8 detik.</p>
+      </div>
+    </section>
+
+    <section class="info-grid">
+      <article class="info-card">
+        <h3 data-i18n="info.howto.title">Cara pakai</h3>
+        <ol>
+          <li data-i18n="info.howto.s1">Salin alamat email di atas.</li>
+          <li data-i18n="info.howto.s2">Tempel ke form pendaftaran apa pun.</li>
+          <li data-i18n="info.howto.s3">Pesan masuk akan muncul otomatis di kotak masuk ini.</li>
+        </ol>
+      </article>
+      <article class="info-card">
+        <h3 data-i18n="info.privacy.title">Privasi</h3>
+        <p data-i18n="info.privacy.body">Pesan otomatis terhapus dari basis data setelah masa berlaku habis. Tidak ada akun, tidak ada login.</p>
+      </article>
+      <article class="info-card">
+        <h3 data-i18n="info.limit.title">Batasan</h3>
+        <ul>
+          <li><span data-i18n="info.limit.ttl">Masa berlaku</span>: <strong id="cfg-ttl">--</strong> <span data-i18n="info.limit.hours">jam</span></li>
+          <li><span data-i18n="info.limit.cap">Maks. pesan</span>: <strong id="cfg-cap">--</strong></li>
+          <li><span data-i18n="info.limit.size">Maks. ukuran/email</span>: <strong>1 MB</strong></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      <span data-i18n="footer.tagline">EmailNih - email sementara untuk semua orang.</span>
+    </p>
+    <p class="muted small">
+      <span id="stats-text"></span>
+    </p>
+  </footer>
+
+  <!-- Modals -->
+  <dialog id="custom-modal" class="modal">
+    <form method="dialog" id="custom-form">
+      <h3 data-i18n="modal.custom.title">Atur alamat sendiri</h3>
+      <p class="muted small" data-i18n="modal.custom.help">Hanya huruf, angka, titik, plus, dan minus. 3 - 64 karakter.</p>
+      <div class="custom-row">
+        <input id="custom-local" type="text" placeholder="namamu" pattern="[a-zA-Z0-9._+\-]{1,64}" autocomplete="off" spellcheck="false" required />
+        <span class="custom-at">@</span>
+        <select id="custom-domain"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" data-close data-i18n="modal.cancel">Batal</button>
+        <button type="submit" class="primary-btn" data-i18n="modal.create">Buat</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="message-modal" class="modal modal-wide">
+    <header class="message-modal-header">
+      <button type="button" class="ghost-btn" data-close aria-label="Tutup">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <h3 id="msg-subject"></h3>
+      <button type="button" class="danger-btn" id="msg-delete">
+        <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 7h14M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M7 7l1 12a2 2 0 002 2h4a2 2 0 002-2l1-12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <span data-i18n="modal.message.delete">Hapus</span>
+      </button>
+    </header>
+    <div class="message-modal-meta">
+      <div><strong data-i18n="modal.message.from">Dari</strong>: <span id="msg-from"></span></div>
+      <div><strong data-i18n="modal.message.to">Untuk</strong>: <span id="msg-to"></span></div>
+      <div><strong data-i18n="modal.message.received">Diterima</strong>: <span id="msg-received"></span></div>
+      <div id="msg-attachments-row" class="hidden"><strong data-i18n="modal.message.attach">Lampiran</strong>: <span id="msg-attachments"></span></div>
+    </div>
+    <div class="message-tabs" role="tablist">
+      <button type="button" class="tab-btn active" role="tab" data-tab="html" aria-selected="true">HTML</button>
+      <button type="button" class="tab-btn" role="tab" data-tab="text" aria-selected="false">Plain</button>
+    </div>
+    <div class="message-body">
+      <iframe id="msg-html" sandbox="allow-popups" referrerpolicy="no-referrer" title="Email body"></iframe>
+      <pre id="msg-text" class="hidden"></pre>
+    </div>
+  </dialog>
+
+  <dialog id="qr-modal" class="modal">
+    <h3 data-i18n="modal.qr.title">Bagikan via QR</h3>
+    <div id="qr-canvas" class="qr-canvas"></div>
+    <p id="qr-text" class="muted small"></p>
+    <div class="modal-actions">
+      <button type="button" class="primary-btn" data-close data-i18n="modal.close">Tutup</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
