@@ -9,6 +9,7 @@ import {
   getInboxByToken,
   getMessage,
   getStats,
+  listEnabledDomainNames,
   listMessages,
   markMessageRead,
   refreshInbox,
@@ -16,8 +17,8 @@ import {
 import {
   buildAddress,
   errorResponse,
+  extractBearerToken,
   generateLocalPart,
-  getSupportedDomains,
   isValidLocalPart,
   jsonResponse,
   nowSec,
@@ -47,10 +48,11 @@ export async function handleApi(
 
   try {
     if (path === "/api/config" && method === "GET") {
+      const domains = await listEnabledDomainNames(env);
       return jsonResponse({
         ok: true,
         site_name: env.SITE_NAME,
-        domains: getSupportedDomains(env),
+        domains: domains.length ? domains : [env.DOMAIN.toLowerCase()],
         inbox_ttl_hours: parseInt(env.INBOX_TTL_HOURS, 10),
         message_ttl_hours: parseInt(env.MESSAGE_TTL_HOURS, 10),
         max_messages: parseInt(env.MAX_MESSAGES_PER_INBOX, 10),
@@ -110,10 +112,13 @@ async function postInbox(request: Request, env: Env): Promise<Response> {
     /* empty body is fine */
   }
 
-  const supported = getSupportedDomains(env);
+  const supported = await listEnabledDomainNames(env);
+  if (!supported.length) {
+    return errorResponse(503, "no_domain", "No domain is enabled. Ask the admin to add one.");
+  }
   const domain = (body.domain || supported[0]).toLowerCase();
   if (!supported.includes(domain)) {
-    return errorResponse(400, "bad_domain", "Domain is not supported");
+    return errorResponse(400, "bad_domain", "Domain is not supported or disabled");
   }
 
   let local = (body.local || "").trim().toLowerCase();
@@ -160,7 +165,7 @@ async function postInbox(request: Request, env: Env): Promise<Response> {
 }
 
 async function authedInbox(request: Request, env: Env) {
-  const token = extractToken(request);
+  const token = extractBearerToken(request);
   if (!token) return { error: errorResponse(401, "missing_token", "Missing bearer token") };
   const inbox = await getInboxByToken(env, token);
   if (!inbox) return { error: errorResponse(401, "invalid_token", "Invalid or expired token") };
@@ -274,14 +279,4 @@ function publicMessageFull(r: MessageRow) {
     size: r.raw_size,
     attachments,
   };
-}
-
-function extractToken(request: Request): string | null {
-  const auth = request.headers.get("authorization") || "";
-  const m = auth.match(/^Bearer\s+([A-Za-z0-9_.\-]+)$/i);
-  if (m) return m[1];
-  // Allow ?token= for convenience (e.g. SSE)
-  const url = new URL(request.url);
-  const t = url.searchParams.get("token");
-  return t || null;
 }

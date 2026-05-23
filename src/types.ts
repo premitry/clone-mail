@@ -48,3 +48,24 @@ export interface AttachmentMeta {
   mimeType: string;
   size: number;
 }
+
+export interface DomainRow {
+  domain: string;
+  added_at: number;
+  enabled: number; // 0 = disabled, 1 = enabled
+  note: string | null;
+}
+
+export interface AdminDomainStat {
+  domain: string;
+  enabled: number;
+  inboxes: number;
+  active_inboxes: number;
+  messages: number;
+  active_messages: number;
+}
+
+export interface AdminInboxRow extends InboxRow {
+  message_count: number;
+  unread_count: number;
+}
